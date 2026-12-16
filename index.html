@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PrintHub MY — Smart Printing Cost Calculation System</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <!-- PDF.js for real PDF page count detection -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+</head>
+<body>
+  <header class="navbar">
+    <div class="nav-brand">
+      <div class="logo-box">🖨️</div>
+      <div>
+        <h1>PrintHub MY</h1>
+        <span class="subtitle">Self-Service Printing & Sales Monitor</span>
+      </div>
+    </div>
+    <nav class="nav-tabs">
+      <button id="tab-student" class="tab-btn active" onclick="switchView('student')">
+        🎓 Student Portal
+      </button>
+      <button id="tab-staff" class="tab-btn" onclick="switchView('staff')">
+        📊 Staff Dashboard <span id="badge-active-jobs" class="badge">2</span>
+      </button>
+    </nav>
+  </header>
+
+  <main class="container">
+    <!-- ==================== STUDENT PORTAL ==================== -->
+    <section id="view-student" class="view-section active">
+      <!-- Stepper -->
+      <div class="stepper">
+        <div class="step active" id="step-ind-1"><span>1</span> Scan QR</div>
+        <div class="step-line"></div>
+        <div class="step" id="step-ind-2"><span>2</span> Upload File</div>
+        <div class="step-line"></div>
+        <div class="step" id="step-ind-3"><span>3</span> Print & Cost</div>
+        <div class="step-line"></div>
+        <div class="step" id="step-ind-4"><span>4</span> Payment</div>
+        <div class="step-line"></div>
+        <div class="step" id="step-ind-5"><span>5</span> Printing</div>
+      </div>
+
+      <!-- STEP 1: QR SCAN -->
+      <div id="student-step-1" class="card step-panel active">
+        <div class="qr-welcome">
+          <h2>Scan Kiosk QR Code to Begin</h2>
+          <p>Point your phone camera at the kiosk QR code or click below to simulate scanning into Kiosk #01.</p>
+          <div class="qr-scanner-frame">
+            <div class="scan-line"></div>
+            <svg viewBox="0 0 120 120" class="qr-svg">
+              <rect x="10" y="10" width="30" height="30" fill="none" stroke="#1e293b" stroke-width="6"/>
+              <rect x="18" y="18" width="14" height="14" fill="#1e293b"/>
+              <rect x="80" y="10" width="30" height="30" fill="none" stroke="#1e293b" stroke-width="6"/>
+              <rect x="88" y="18" width="14" height="14" fill="#1e293b"/>
+              <rect x="10" y="80" width="30" height="30" fill="none" stroke="#1e293b" stroke-width="6"/>
+              <rect x="18" y="88" width="14" height="14" fill="#1e293b"/>
+              <rect x="52" y="14" width="8" height="8" fill="#2563eb"/>
+              <rect x="52" y="30" width="16" height="8" fill="#1e293b"/>
+              <rect x="14" y="52" width="16" height="8" fill="#1e293b"/>
+              <rect x="44" y="48" width="24" height="24" rx="4" fill="#2563eb"/>
+              <rect x="78" y="52" width="12" height="12" fill="#1e293b"/>
+              <rect x="96" y="64" width="14" height="14" fill="#1e293b"/>
+              <rect x="54" y="82" width="14" height="26" fill="#1e293b"/>
+              <rect x="78" y="92" width="28" height="16" fill="#2563eb"/>
+            </svg>
+          </div>
+          <div class="student-id-box">
+            <label for="student-name">Student Name / Matric ID (Optional)</label>
+            <input type="text" id="student-name" placeholder="e.g., Aina Sofea (294810)" />
+          </div>
+          <button class="btn btn-primary btn-lg" onclick="completeQrScan()">
+            📱 Simulate QR Scan & Access File Manager
+          </button>
+        </div>
+      </div>
+
+      <!-- STEP 2: UPLOAD FILE -->
+      <div id="student-step-2" class="card step-panel">
+        <div class="panel-header">
+          <h2>Upload Your Document(s)</h2>
+          <span class="kiosk-tag">Connected: Kiosk #01</span>
+        </div>
+        <p class="muted">Select files from your device's file manager. PDF page counts are detected automatically.</p>
+
+        <div id="drop-zone" class="drop-zone" onclick="document.getElementById('file-input').click()">
+          <input type="file" id="file-input" multiple accept=".pdf,.doc,.docx,.txt,.jpg,.jpeg,.png" hidden />
+          <div class="drop-icon">📂</div>
+          <h3>Click to Open File Manager or Drag & Drop</h3>
+          <p>Supports PDF, DOCX, TXT, JPG, PNG</p>
+        </div>
+
+        <div class="sample-bar">
+          <span>Don't have a file handy?</span>
+          <button class="btn btn-outline btn-sm" onclick="addSampleFile()">+ Load Sample Assignment (12 Pages PDF)</button>
+        </div>
+
+        <div id="uploaded-file-preview" class="file-list"></div>
+
+        <div class="panel-footer">
+          <button class="btn btn-secondary" onclick="goToStudentStep(1)">← Back</button>
+          <button id="btn-to-step-3" class="btn btn-primary" disabled onclick="goToStudentStep(3)">
+            Calculate Printing Cost →
+          </button>
+        </div>
+      </div>
+
+      <!-- STEP 3: PRINT CONFIGURATION & COST CALCULATION -->
+      <div id="student-step-3" class="card step-panel">
+        <div class="panel-header">
+          <h2>Printing Options & Cost Calculation</h2>
+          <div class="rate-pill">
+            B&W: <strong id="display-bw-rate">RM 0.20</strong>/pg &nbsp;|&nbsp;
+            Color: <strong id="display-color-rate">RM 1.00</strong>/pg
+          </div>
+        </div>
+
+        <div id="config-items-container" class="config-list"></div>
+
+        <div class="summary-box">
+          <div class="summary-row">
+            <span>Total Document Pages:</span>
+            <strong id="calc-base-pages">0 pages</strong>
+          </div>
+          <div class="summary-row">
+            <span>Total Printed Sheets (with Copies):</span>
+            <strong id="calc-total-sheets">0 pages</strong>
+          </div>
+          <div class="summary-row">
+            <span>Breakdown:</span>
+            <span id="calc-breakdown">0 B&W + 0 Color</span>
+          </div>
+          <div class="summary-row total">
+            <span>Total Amount Payable:</span>
+            <strong id="calc-total-price">RM 0.00</strong>
+          </div>
+        </div>
+
+        <div class="panel-footer">
+          <button class="btn btn-secondary" onclick="goToStudentStep(2)">← Edit Files</button>
+          <button class="btn btn-primary" onclick="goToStudentStep(4)">Proceed to Payment →</button>
+        </div>
+      </div>
+
+      <!-- STEP 4: PAYMENT METHOD -->
+      <div id="student-step-4" class="card step-panel">
+        <div class="panel-header">
+          <h2>Select Payment Method</h2>
+          <span class="amount-pill">Payable: <strong id="pay-amount-header">RM 0.00</strong></span>
+        </div>
+
+        <div class="payment-methods">
+          <label class="pay-option selected" id="opt-qr" onclick="selectPaymentMethod('qr')">
+            <input type="radio" name="payMethod" value="qr" checked />
+            <div>
+              <strong>📲 Scan QR Code (DuitNow / e-Wallet)</strong>
+              <p>Instant verification via Touch 'n Go, MAE, GrabPay, or DuitNow QR</p>
+            </div>
+          </label>
+          <label class="pay-option" id="opt-bank" onclick="selectPaymentMethod('bank')">
+            <input type="radio" name="payMethod" value="bank" />
+            <div>
+              <strong>🏦 Bank Account Number Transfer</strong>
+              <p>Direct online transfer to PrintHub Merchant Account</p>
+            </div>
+          </label>
+        </div>
+
+        <!-- QR Payment Details -->
+        <div id="pay-panel-qr" class="pay-details-card">
+          <div class="duitnow-badge">DuitNow QR</div>
+          <div class="qr-pay-box">
+            <svg viewBox="0 0 120 120" class="qr-svg">
+              <rect x="8" y="8" width="28" height="28" fill="none" stroke="#be123c" stroke-width="6"/>
+              <rect x="16" y="16" width="12" height="12" fill="#be123c"/>
+              <rect x="84" y="8" width="28" height="28" fill="none" stroke="#be123c" stroke-width="6"/>
+              <rect x="92" y="16" width="12" height="12" fill="#be123c"/>
+              <rect x="8" y="84" width="28" height="28" fill="none" stroke="#be123c" stroke-width="6"/>
+              <rect x="16" y="92" width="12" height="12" fill="#be123c"/>
+              <rect x="46" y="14" width="26" height="10" fill="#1e293b"/>
+              <rect x="14" y="48" width="18" height="22" fill="#1e293b"/>
+              <rect x="44" y="44" width="32" height="32" rx="6" fill="#be123c"/>
+              <rect x="86" y="48" width="20" height="12" fill="#1e293b"/>
+              <rect x="48" y="86" width="16" height="22" fill="#1e293b"/>
+              <rect x="76" y="82" width="32" height="26" fill="#be123c"/>
+            </svg>
+          </div>
+          <p class="pay-instruction">Scan QR above and pay exact amount: <strong id="qr-exact-amount">RM 0.00</strong></p>
+          <p class="timer-text">QR expires in <span id="qr-timer">04:59</span></p>
+        </div>
+
+        <!-- Bank Account Transfer Details -->
+        <div id="pay-panel-bank" class="pay-details-card hidden">
+          <div class="bank-info">
+            <div class="bank-row">
+              <span>Bank Name:</span>
+              <strong>Maybank Berhad</strong>
+            </div>
+            <div class="bank-row">
+              <span>Account Name:</span>
+              <strong>PRINTHUB ENTERPRISE SDN BHD</strong>
+            </div>
+            <div class="bank-row">
+              <span>Account Number:</span>
+              <div class="copy-wrap">
+                <strong id="merchant-acc-no">5512 8890 4321</strong>
+                <button class="btn btn-outline btn-xs" onclick="copyAccountNumber()">Copy</button>
+              </div>
+            </div>
+            <div class="bank-row">
+              <span>Reference ID:</span>
+              <strong id="payment-ref-code">PRT-8821</strong>
+            </div>
+            <div class="bank-row">
+              <span>Amount to Transfer:</span>
+              <strong id="bank-exact-amount">RM 0.00</strong>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel-footer">
+          <button class="btn btn-secondary" onclick="goToStudentStep(3)">← Back</button>
+          <button class="btn btn-success btn-lg" onclick="confirmPaymentAndPrint()">
+            ✅ I Have Paid — Start Printing
+          </button>
+        </div>
+      </div>
+
+      <!-- STEP 5: PRINTING IN PROGRESS & PICKUP TICKET -->
+      <div id="student-step-5" class="card step-panel">
+        <div class="printing-status-box">
+          <div id="print-spinner" class="printer-anim">🖨️</div>
+          <h2 id="print-status-title">Printing Your Pages...</h2>
+          <p id="print-status-desc">Your job has been sent to Printer #01 and logged on the Staff Monitor.</p>
+
+          <div class="progress-track">
+            <div id="print-progress-bar" class="progress-fill" style="width: 0%"></div>
+          </div>
+          <div class="progress-meta">
+            <span id="print-progress-text">Initializing print spooler...</span>
+            <span id="print-progress-pct">0%</span>
+          </div>
+
+          <div class="ticket-card">
+            <div class="ticket-header">
+              <span>QUEUE PICKUP TICKET</span>
+              <strong id="ticket-order-id">#PRT-103</strong>
+            </div>
+            <div class="ticket-body">
+              <div><span>Student:</span> <strong id="ticket-student">Student</strong></div>
+              <div><span>Total Pages:</span> <strong id="ticket-pages">0 pages</strong></div>
+              <div><span>Payment:</span> <strong id="ticket-payment">DuitNow QR (PAID)</strong></div>
+              <div><span>Amount Paid:</span> <strong id="ticket-amount">RM 0.00</strong></div>
+              <div><span>Staff Counter Status:</span> <span id="ticket-staff-status" class="status-pill printing">Printing</span></div>
+            </div>
+          </div>
+
+          <div class="ticket-actions">
+            <button class="btn btn-outline" onclick="switchView('staff')">👀 View on Staff Monitor</button>
+            <button class="btn btn-primary" onclick="resetStudentFlow()">+ Start New Print Job</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== STAFF DASHBOARD ==================== -->
+    <section id="view-staff" class="view-section">
+      <div class="staff-top-bar">
+        <div>
+          <h2>Staff Sales & Print Queue Monitor</h2>
+          <p class="muted">Monitor live student print jobs, verify printed pages, and confirm handover.</p>
+        </div>
+        <button class="btn btn-outline" onclick="openRateModal()">⚙️ Edit Rates (RM)</button>
+      </div>
+
+      <!-- KPI Cards -->
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <span class="kpi-label">Total Sales Today</span>
+          <strong class="kpi-value" id="kpi-total-sales">RM 0.00</strong>
+          <span class="kpi-sub" id="kpi-paid-orders">0 paid transactions</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Total Pages Printed</span>
+          <strong class="kpi-value" id="kpi-total-pages">0</strong>
+          <span class="kpi-sub" id="kpi-page-split">0 B&W · 0 Color</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Awaiting Print / Pickup</span>
+          <strong class="kpi-value" id="kpi-active-jobs">0</strong>
+          <span class="kpi-sub">Requires staff verification</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Handed Over to Students</span>
+          <strong class="kpi-value" id="kpi-completed-jobs">0</strong>
+          <span class="kpi-sub">Completed orders</span>
+        </div>
+      </div>
+
+      <!-- Filter Tabs -->
+      <div class="filter-bar">
+        <button class="filter-btn active" onclick="filterStaffOrders('all', this)">All Jobs</button>
+        <button class="filter-btn" onclick="filterStaffOrders('Printing', this)">Printing</button>
+        <button class="filter-btn" onclick="filterStaffOrders('Printed - Ready', this)">Printed (Ready)</button>
+        <button class="filter-btn" onclick="filterStaffOrders('Completed', this)">Given to Student</button>
+      </div>
+
+      <!-- Orders Table -->
+      <div class="card table-card">
+        <div class="table-responsive">
+          <table class="orders-table">
+            <thead>
+              <tr>
+                <th>Order ID</th>
+                <th>Student / Time</th>
+                <th>Files & Specs</th>
+                <th>Pages (B&W / Color)</th>
+                <th>Payment</th>
+                <th>Total (RM)</th>
+                <th>Status</th>
+                <th>Staff Action</th>
+              </tr>
+            </thead>
+            <tbody id="staff-orders-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Rate Settings Modal -->
+  <div id="rate-modal" class="modal hidden">
+    <div class="modal-content">
+      <h3>Configure Printing Rates (RM)</h3>
+      <div class="form-group">
+        <label for="input-bw-rate">Black & White Rate per Page (RM)</label>
+        <input type="number" id="input-bw-rate" step="0.05" min="0.05" value="0.20" />
+      </div>
+      <div class="form-group">
+        <label for="input-color-rate">Color Rate per Page (RM)</label>
+        <input type="number" id="input-color-rate" step="0.10" min="0.10" value="1.00" />
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-secondary" onclick="closeRateModal()">Cancel</button>
+        <button class="btn btn-primary" onclick="saveRates()">Save Rates</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="js/app.js"></script>
+</body>
+</html>
