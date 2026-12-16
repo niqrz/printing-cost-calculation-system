@@ -94,6 +94,79 @@ function saveState() {
 }
 
 // =========================================================================
+// REAL QR CODE GENERATION & MOBILE DEEP-LINK HANDLING
+// =========================================================================
+let currentKioskSessionCode = 'KSK-MY-' + Math.floor(1000 + Math.random() * 9000);
+let currentKioskScanUrl = '';
+
+function buildKioskScanUrl(sessionCode) {
+  const baseUrl = window.location.href.split('?')[0].split('#')[0];
+  return `${baseUrl}?kiosk=01&session=${encodeURIComponent(sessionCode)}&scan=1`;
+}
+
+function generateKioskQrCode() {
+  const container = document.getElementById('kiosk-real-qrcode');
+  const labelEl = document.getElementById('kiosk-session-code-label');
+  const fileHintEl = document.getElementById('kiosk-local-file-hint');
+  if (!container) return;
+
+  currentKioskScanUrl = buildKioskScanUrl(currentKioskSessionCode);
+  if (labelEl) {
+    labelEl.textContent = `SESSION_ID: ${currentKioskSessionCode}`;
+  }
+
+  if (fileHintEl && window.location.protocol === 'file:') {
+    fileHintEl.classList.remove('hidden');
+  }
+
+  container.innerHTML = '';
+  if (window.QRCode) {
+    new QRCode(container, {
+      text: currentKioskScanUrl,
+      width: 180,
+      height: 180,
+      colorDark: '#0f172a',
+      colorLight: '#ffffff',
+      correctLevel: QRCode.CorrectLevel.M
+    });
+  }
+}
+
+function regenerateKioskQr() {
+  currentKioskSessionCode = 'KSK-MY-' + Math.floor(1000 + Math.random() * 9000);
+  generateKioskQrCode();
+  showToast(`New Kiosk QR generated (${currentKioskSessionCode})`, 'info');
+}
+
+function copyKioskScanLink() {
+  const tempInput = document.createElement('input');
+  tempInput.value = currentKioskScanUrl;
+  document.body.appendChild(tempInput);
+  tempInput.select();
+  document.execCommand('copy');
+  document.body.removeChild(tempInput);
+  showToast('Mobile upload link copied! Open it on your phone browser.', 'success');
+}
+
+function checkIncomingQrScanUrl() {
+  const params = new URLSearchParams(window.location.search);
+  if (params.get('scan') === '1') {
+    const scannedSession = params.get('session') || 'KSK-MOBILE';
+    currentKioskSessionCode = scannedSession;
+    studentSession.studentName = 'Mobile User';
+    studentSession.studentId = scannedSession;
+    studentSession.step = 2;
+
+    document.getElementById('display-student-label').textContent = `Mobile Upload (${scannedSession})`;
+    document.getElementById('student-step-1').classList.add('hidden');
+    document.getElementById('student-step-2-3').classList.remove('hidden');
+    document.getElementById('student-step-2-3').classList.add('grid');
+    updateStepperUI(2);
+    showToast(`Connected via QR Scan (${scannedSession})! Select files from your phone.`, 'success');
+  }
+}
+
+// =========================================================================
 // INITIALIZATION & NAVIGATION
 // =========================================================================
 document.addEventListener('DOMContentLoaded', () => {
@@ -101,6 +174,8 @@ document.addEventListener('DOMContentLoaded', () => {
   updateRatePreviews();
   renderStaffDashboard();
   setupDragAndDrop();
+  generateKioskQrCode();
+  checkIncomingQrScanUrl();
 });
 
 function switchMode(mode) {
@@ -492,6 +567,20 @@ function proceedToPayment() {
   document.getElementById('cash-session-ref').textContent = 'REQ-' + refNum;
   document.getElementById('input-cash-tx-code').value = '';
   document.getElementById('cash-code-error').classList.add('hidden');
+
+  const duitnowContainer = document.getElementById('duitnow-real-qrcode');
+  if (duitnowContainer && window.QRCode) {
+    duitnowContainer.innerHTML = '';
+    const qrPayload = `DUITNOW|MERCHANT:PRINTHUB_MY|REF:PRT-${refNum}|AMOUNT:MYR_${totals.grandTotal.toFixed(2)}`;
+    new QRCode(duitnowContainer, {
+      text: qrPayload,
+      width: 180,
+      height: 180,
+      colorDark: '#ED2C67',
+      colorLight: '#ffffff',
+      correctLevel: QRCode.CorrectLevel.M
+    });
+  }
 
   selectPaymentMethod('QR');
   startQrCountdown();
