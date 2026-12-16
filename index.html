@@ -3,354 +3,816 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PrintHub MY — Smart Printing Cost Calculation System</title>
-  <link rel="stylesheet" href="css/style.css" />
-  <!-- PDF.js for real PDF page count detection -->
+  <title>PrintHub MY — Smart Student Printing & Staff Monitoring System</title>
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- PDF.js for accurate client-side PDF page counting -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+
+  <!-- Custom Styles -->
+  <link rel="stylesheet" href="css/style.css">
+
+  <!-- Tailwind Configuration -->
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            brand: {
+              50: '#eff6ff',
+              100: '#dbeafe',
+              500: '#3b82f6',
+              600: '#2563eb',
+              700: '#1d4ed8',
+              900: '#1e3a8a',
+            },
+            duitnow: {
+              pink: '#ED2C67',
+              dark: '#B81D4D'
+            }
+          }
+        }
+      }
+    }
+  </script>
 </head>
-<body>
-  <header class="navbar">
-    <div class="nav-brand">
-      <div class="logo-box">🖨️</div>
-      <div>
-        <h1>PrintHub MY</h1>
-        <span class="subtitle">Self-Service Printing & Sales Monitor</span>
+<body class="bg-slate-50 text-slate-800 font-sans antialiased min-h-screen flex flex-col">
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2.5 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- Top Navigation Header (Dual-Mode Switcher) -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-40 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+      <!-- Brand Identity -->
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-brand-600 text-white flex items-center justify-center shadow-md shadow-brand-600/20">
+          <i data-lucide="printer" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="font-bold text-slate-900 text-lg tracking-tight">PrintHub<span class="text-brand-600">MY</span></span>
+            <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 mr-1.5 animate-pulse"></span> Kiosk #01 Online
+            </span>
+          </div>
+          <p class="text-xs text-slate-500 hidden sm:block">Campus Self-Service & Staff Monitoring System</p>
+        </div>
+      </div>
+
+      <!-- Mode Switcher Tabs -->
+      <div class="bg-slate-100 p-1 rounded-xl flex items-center border border-slate-200/80">
+        <button id="tab-student" onclick="switchMode('student')" class="flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-semibold transition-all bg-white text-brand-600 shadow-sm">
+          <i data-lucide="smartphone" class="w-4 h-4"></i>
+          <span>Student Portal</span>
+        </button>
+        <button id="tab-staff" onclick="switchMode('staff')" class="flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-semibold transition-all text-slate-600 hover:text-slate-900">
+          <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+          <span>Staff Dashboard</span>
+          <span id="staff-badge" class="ml-0.5 px-1.5 py-0.2 text-xs font-bold rounded-full bg-amber-500 text-white">2</span>
+        </button>
       </div>
     </div>
-    <nav class="nav-tabs">
-      <button id="tab-student" class="tab-btn active" onclick="switchView('student')">
-        🎓 Student Portal
-      </button>
-      <button id="tab-staff" class="tab-btn" onclick="switchView('staff')">
-        📊 Staff Dashboard <span id="badge-active-jobs" class="badge">2</span>
-      </button>
-    </nav>
   </header>
 
-  <main class="container">
-    <!-- ==================== STUDENT PORTAL ==================== -->
-    <section id="view-student" class="view-section active">
-      <!-- Stepper -->
-      <div class="stepper">
-        <div class="step active" id="step-ind-1"><span>1</span> Scan QR</div>
-        <div class="step-line"></div>
-        <div class="step" id="step-ind-2"><span>2</span> Upload File</div>
-        <div class="step-line"></div>
-        <div class="step" id="step-ind-3"><span>3</span> Print & Cost</div>
-        <div class="step-line"></div>
-        <div class="step" id="step-ind-4"><span>4</span> Payment</div>
-        <div class="step-line"></div>
-        <div class="step" id="step-ind-5"><span>5</span> Printing</div>
-      </div>
+  <!-- Main Content Area -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
 
-      <!-- STEP 1: QR SCAN -->
-      <div id="student-step-1" class="card step-panel active">
-        <div class="qr-welcome">
-          <h2>Scan Kiosk QR Code to Begin</h2>
-          <p>Point your phone camera at the kiosk QR code or click below to simulate scanning into Kiosk #01.</p>
-          <div class="qr-scanner-frame">
-            <div class="scan-line"></div>
-            <svg viewBox="0 0 120 120" class="qr-svg">
-              <rect x="10" y="10" width="30" height="30" fill="none" stroke="#1e293b" stroke-width="6"/>
-              <rect x="18" y="18" width="14" height="14" fill="#1e293b"/>
-              <rect x="80" y="10" width="30" height="30" fill="none" stroke="#1e293b" stroke-width="6"/>
-              <rect x="88" y="18" width="14" height="14" fill="#1e293b"/>
-              <rect x="10" y="80" width="30" height="30" fill="none" stroke="#1e293b" stroke-width="6"/>
-              <rect x="18" y="88" width="14" height="14" fill="#1e293b"/>
-              <rect x="52" y="14" width="8" height="8" fill="#2563eb"/>
-              <rect x="52" y="30" width="16" height="8" fill="#1e293b"/>
-              <rect x="14" y="52" width="16" height="8" fill="#1e293b"/>
-              <rect x="44" y="48" width="24" height="24" rx="4" fill="#2563eb"/>
-              <rect x="78" y="52" width="12" height="12" fill="#1e293b"/>
-              <rect x="96" y="64" width="14" height="14" fill="#1e293b"/>
-              <rect x="54" y="82" width="14" height="26" fill="#1e293b"/>
-              <rect x="78" y="92" width="28" height="16" fill="#2563eb"/>
-            </svg>
+    <!-- ===================================================================== -->
+    <!-- MODE 1: STUDENT SELF-SERVICE PORTAL                                   -->
+    <!-- ===================================================================== -->
+    <section id="view-student" class="space-y-6">
+
+      <!-- Horizontal Stepper Progress Bar -->
+      <div class="bg-white rounded-2xl border border-slate-200/90 p-4 sm:p-5 shadow-sm">
+        <div class="grid grid-cols-5 gap-2 sm:gap-4 items-center">
+          <!-- Step 1 -->
+          <div id="stepper-1" class="flex flex-col sm:flex-row items-center gap-2 text-center sm:text-left">
+            <div class="step-circle w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold bg-brand-600 text-white shrink-0 transition-colors">1</div>
+            <div class="min-w-0">
+              <p class="text-xs font-bold text-slate-900 truncate">Scan QR</p>
+              <p class="text-[11px] text-slate-500 hidden md:block truncate">Connect Kiosk</p>
+            </div>
           </div>
-          <div class="student-id-box">
-            <label for="student-name">Student Name / Matric ID (Optional)</label>
-            <input type="text" id="student-name" placeholder="e.g., Aina Sofea (294810)" />
+          <!-- Step 2 -->
+          <div id="stepper-2" class="flex flex-col sm:flex-row items-center gap-2 text-center sm:text-left opacity-50">
+            <div class="step-circle w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold bg-slate-200 text-slate-600 shrink-0 transition-colors">2</div>
+            <div class="min-w-0">
+              <p class="text-xs font-bold text-slate-900 truncate">Upload Files</p>
+              <p class="text-[11px] text-slate-500 hidden md:block truncate">PDF / Docs / Img</p>
+            </div>
           </div>
-          <button class="btn btn-primary btn-lg" onclick="completeQrScan()">
-            📱 Simulate QR Scan & Access File Manager
-          </button>
-        </div>
-      </div>
-
-      <!-- STEP 2: UPLOAD FILE -->
-      <div id="student-step-2" class="card step-panel">
-        <div class="panel-header">
-          <h2>Upload Your Document(s)</h2>
-          <span class="kiosk-tag">Connected: Kiosk #01</span>
-        </div>
-        <p class="muted">Select files from your device's file manager. PDF page counts are detected automatically.</p>
-
-        <div id="drop-zone" class="drop-zone" onclick="document.getElementById('file-input').click()">
-          <input type="file" id="file-input" multiple accept=".pdf,.doc,.docx,.txt,.jpg,.jpeg,.png" hidden />
-          <div class="drop-icon">📂</div>
-          <h3>Click to Open File Manager or Drag & Drop</h3>
-          <p>Supports PDF, DOCX, TXT, JPG, PNG</p>
-        </div>
-
-        <div class="sample-bar">
-          <span>Don't have a file handy?</span>
-          <button class="btn btn-outline btn-sm" onclick="addSampleFile()">+ Load Sample Assignment (12 Pages PDF)</button>
-        </div>
-
-        <div id="uploaded-file-preview" class="file-list"></div>
-
-        <div class="panel-footer">
-          <button class="btn btn-secondary" onclick="goToStudentStep(1)">← Back</button>
-          <button id="btn-to-step-3" class="btn btn-primary" disabled onclick="goToStudentStep(3)">
-            Calculate Printing Cost →
-          </button>
+          <!-- Step 3 -->
+          <div id="stepper-3" class="flex flex-col sm:flex-row items-center gap-2 text-center sm:text-left opacity-50">
+            <div class="step-circle w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold bg-slate-200 text-slate-600 shrink-0 transition-colors">3</div>
+            <div class="min-w-0">
+              <p class="text-xs font-bold text-slate-900 truncate">Print & Cost</p>
+              <p class="text-[11px] text-slate-500 hidden md:block truncate">B&W or Color</p>
+            </div>
+          </div>
+          <!-- Step 4 -->
+          <div id="stepper-4" class="flex flex-col sm:flex-row items-center gap-2 text-center sm:text-left opacity-50">
+            <div class="step-circle w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold bg-slate-200 text-slate-600 shrink-0 transition-colors">4</div>
+            <div class="min-w-0">
+              <p class="text-xs font-bold text-slate-900 truncate">Payment</p>
+              <p class="text-[11px] text-slate-500 hidden md:block truncate">QR or Transfer</p>
+            </div>
+          </div>
+          <!-- Step 5 -->
+          <div id="stepper-5" class="flex flex-col sm:flex-row items-center gap-2 text-center sm:text-left opacity-50">
+            <div class="step-circle w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold bg-slate-200 text-slate-600 shrink-0 transition-colors">5</div>
+            <div class="min-w-0">
+              <p class="text-xs font-bold text-slate-900 truncate">Printing</p>
+              <p class="text-[11px] text-slate-500 hidden md:block truncate">Pickup Ticket</p>
+            </div>
+          </div>
         </div>
       </div>
 
-      <!-- STEP 3: PRINT CONFIGURATION & COST CALCULATION -->
-      <div id="student-step-3" class="card step-panel">
-        <div class="panel-header">
-          <h2>Printing Options & Cost Calculation</h2>
-          <div class="rate-pill">
-            B&W: <strong id="display-bw-rate">RM 0.20</strong>/pg &nbsp;|&nbsp;
-            Color: <strong id="display-color-rate">RM 1.00</strong>/pg
-          </div>
-        </div>
+      <!-- STEP 1: QR SCAN ENTRY -->
+      <div id="student-step-1" class="max-w-xl mx-auto">
+        <div class="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="bg-gradient-to-br from-slate-900 via-slate-800 to-brand-900 p-6 sm:p-8 text-white text-center relative overflow-hidden">
+            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-white/10 text-blue-200 backdrop-blur-sm mb-3">
+              <i data-lucide="qr-code" class="w-3.5 h-3.5"></i> Kiosk Terminal #01 — UUM / Campus Library
+            </span>
+            <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight">Scan Kiosk QR to Start</h1>
+            <p class="text-slate-300 text-sm mt-2 max-w-md mx-auto">Point your phone camera at the kiosk QR display or simulate a scan below to upload documents directly from your device.</p>
 
-        <div id="config-items-container" class="config-list"></div>
+            <!-- Simulated QR Scanner Viewfinder -->
+            <div class="mt-6 relative w-52 h-52 mx-auto bg-white rounded-2xl p-3.5 shadow-2xl flex items-center justify-center">
+              <!-- Corner Scanner Brackets -->
+              <div class="absolute -inset-2 border-2 border-brand-400/50 rounded-3xl pointer-events-none animate-pulse-ring"></div>
+              <div class="absolute top-2 left-2 w-5 h-5 border-t-4 border-l-4 border-brand-600 rounded-tl-lg"></div>
+              <div class="absolute top-2 right-2 w-5 h-5 border-t-4 border-r-4 border-brand-600 rounded-tr-lg"></div>
+              <div class="absolute bottom-2 left-2 w-5 h-5 border-b-4 border-l-4 border-brand-600 rounded-bl-lg"></div>
+              <div class="absolute bottom-2 right-2 w-5 h-5 border-b-4 border-r-4 border-brand-600 rounded-br-lg"></div>
 
-        <div class="summary-box">
-          <div class="summary-row">
-            <span>Total Document Pages:</span>
-            <strong id="calc-base-pages">0 pages</strong>
-          </div>
-          <div class="summary-row">
-            <span>Total Printed Sheets (with Copies):</span>
-            <strong id="calc-total-sheets">0 pages</strong>
-          </div>
-          <div class="summary-row">
-            <span>Breakdown:</span>
-            <span id="calc-breakdown">0 B&W + 0 Color</span>
-          </div>
-          <div class="summary-row total">
-            <span>Total Amount Payable:</span>
-            <strong id="calc-total-price">RM 0.00</strong>
-          </div>
-        </div>
+              <!-- Laser Scan Line -->
+              <div class="absolute left-3 right-3 h-0.5 bg-rose-500 shadow-[0_0_8px_#f43f5e] animate-scan z-10"></div>
 
-        <div class="panel-footer">
-          <button class="btn btn-secondary" onclick="goToStudentStep(2)">← Edit Files</button>
-          <button class="btn btn-primary" onclick="goToStudentStep(4)">Proceed to Payment →</button>
-        </div>
-      </div>
-
-      <!-- STEP 4: PAYMENT METHOD -->
-      <div id="student-step-4" class="card step-panel">
-        <div class="panel-header">
-          <h2>Select Payment Method</h2>
-          <span class="amount-pill">Payable: <strong id="pay-amount-header">RM 0.00</strong></span>
-        </div>
-
-        <div class="payment-methods">
-          <label class="pay-option selected" id="opt-qr" onclick="selectPaymentMethod('qr')">
-            <input type="radio" name="payMethod" value="qr" checked />
-            <div>
-              <strong>📲 Scan QR Code (DuitNow / e-Wallet)</strong>
-              <p>Instant verification via Touch 'n Go, MAE, GrabPay, or DuitNow QR</p>
+              <!-- Crisp SVG Kiosk QR Code -->
+              <svg viewBox="0 0 100 100" class="w-full h-full text-slate-900" fill="currentColor">
+                <rect x="10" y="10" width="25" height="25" rx="3" fill="none" stroke="currentColor" stroke-width="5"/>
+                <rect x="17" y="17" width="11" height="11" rx="1"/>
+                <rect x="65" y="10" width="25" height="25" rx="3" fill="none" stroke="currentColor" stroke-width="5"/>
+                <rect x="72" y="17" width="11" height="11" rx="1"/>
+                <rect x="10" y="65" width="25" height="25" rx="3" fill="none" stroke="currentColor" stroke-width="5"/>
+                <rect x="17" y="72" width="11" height="11" rx="1"/>
+                <!-- Data modules -->
+                <rect x="42" y="10" width="6" height="6"/><rect x="52" y="10" width="6" height="12"/>
+                <rect x="42" y="22" width="6" height="12"/><rect x="10" y="42" width="12" height="6"/>
+                <rect x="28" y="42" width="6" height="14"/><rect x="42" y="42" width="16" height="16" rx="3" fill="#2563eb"/>
+                <rect x="64" y="42" width="10" height="6"/><rect x="80" y="42" width="10" height="12"/>
+                <rect x="10" y="52" width="12" height="6"/><rect x="64" y="54" width="12" height="6"/>
+                <rect x="42" y="65" width="6" height="12"/><rect x="54" y="65" width="12" height="6"/>
+                <rect x="72" y="65" width="18" height="6"/><rect x="42" y="84" width="14" height="6"/>
+                <rect x="62" y="78" width="10" height="12"/><rect x="78" y="78" width="12" height="12"/>
+              </svg>
             </div>
-          </label>
-          <label class="pay-option" id="opt-bank" onclick="selectPaymentMethod('bank')">
-            <input type="radio" name="payMethod" value="bank" />
-            <div>
-              <strong>🏦 Bank Account Number Transfer</strong>
-              <p>Direct online transfer to PrintHub Merchant Account</p>
-            </div>
-          </label>
-        </div>
-
-        <!-- QR Payment Details -->
-        <div id="pay-panel-qr" class="pay-details-card">
-          <div class="duitnow-badge">DuitNow QR</div>
-          <div class="qr-pay-box">
-            <svg viewBox="0 0 120 120" class="qr-svg">
-              <rect x="8" y="8" width="28" height="28" fill="none" stroke="#be123c" stroke-width="6"/>
-              <rect x="16" y="16" width="12" height="12" fill="#be123c"/>
-              <rect x="84" y="8" width="28" height="28" fill="none" stroke="#be123c" stroke-width="6"/>
-              <rect x="92" y="16" width="12" height="12" fill="#be123c"/>
-              <rect x="8" y="84" width="28" height="28" fill="none" stroke="#be123c" stroke-width="6"/>
-              <rect x="16" y="92" width="12" height="12" fill="#be123c"/>
-              <rect x="46" y="14" width="26" height="10" fill="#1e293b"/>
-              <rect x="14" y="48" width="18" height="22" fill="#1e293b"/>
-              <rect x="44" y="44" width="32" height="32" rx="6" fill="#be123c"/>
-              <rect x="86" y="48" width="20" height="12" fill="#1e293b"/>
-              <rect x="48" y="86" width="16" height="22" fill="#1e293b"/>
-              <rect x="76" y="82" width="32" height="26" fill="#be123c"/>
-            </svg>
+            <p class="text-[11px] font-mono text-blue-200/80 mt-3">SESSION_ID: KSK-MY-2026-01</p>
           </div>
-          <p class="pay-instruction">Scan QR above and pay exact amount: <strong id="qr-exact-amount">RM 0.00</strong></p>
-          <p class="timer-text">QR expires in <span id="qr-timer">04:59</span></p>
-        </div>
 
-        <!-- Bank Account Transfer Details -->
-        <div id="pay-panel-bank" class="pay-details-card hidden">
-          <div class="bank-info">
-            <div class="bank-row">
-              <span>Bank Name:</span>
-              <strong>Maybank Berhad</strong>
+          <div class="p-6 sm:p-8 space-y-5">
+            <!-- Current Rates Preview Pill -->
+            <div class="flex flex-wrap items-center justify-center gap-2 text-xs">
+              <span class="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-700 font-medium">
+                B&W A4: <strong id="rate-preview-bw" class="text-slate-900">RM 0.20</strong>/pg
+              </span>
+              <span class="px-3 py-1.5 rounded-xl bg-blue-50 text-brand-700 font-medium">
+                Color A4: <strong id="rate-preview-color" class="text-brand-900">RM 1.00</strong>/pg
+              </span>
             </div>
-            <div class="bank-row">
-              <span>Account Name:</span>
-              <strong>PRINTHUB ENTERPRISE SDN BHD</strong>
-            </div>
-            <div class="bank-row">
-              <span>Account Number:</span>
-              <div class="copy-wrap">
-                <strong id="merchant-acc-no">5512 8890 4321</strong>
-                <button class="btn btn-outline btn-xs" onclick="copyAccountNumber()">Copy</button>
+
+            <!-- Optional Student Info -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Student Name (Optional)</label>
+                <input id="input-student-name" type="text" placeholder="e.g. Aiman Hakim" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Matric / Student ID</label>
+                <input id="input-student-id" type="text" placeholder="e.g. 289412" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500" />
               </div>
             </div>
-            <div class="bank-row">
-              <span>Reference ID:</span>
-              <strong id="payment-ref-code">PRT-8821</strong>
+
+            <button onclick="startQrSession()" class="w-full py-3.5 px-6 rounded-xl bg-brand-600 hover:bg-brand-700 active:scale-[0.99] text-white font-bold text-sm sm:text-base shadow-lg shadow-brand-600/25 transition-all flex items-center justify-center gap-2.5 cursor-pointer">
+              <i data-lucide="scan-line" class="w-5 h-5"></i>
+              <span>Simulate QR Scan & Open File Manager</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- STEP 2 & 3: FILE UPLOAD, PAGE DETECTION & PRINT CONFIGURATION -->
+      <div id="student-step-2-3" class="hidden grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+        <!-- Left Column: File Manager Dropzone & Document Queue (7 cols) -->
+        <div class="lg:col-span-7 space-y-5">
+          <!-- Session Banner -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3 shadow-sm">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+              </div>
+              <div>
+                <p class="text-xs text-slate-500">Connected to Kiosk #01</p>
+                <p class="text-sm font-bold text-slate-900" id="display-student-label">Guest Student</p>
+              </div>
             </div>
-            <div class="bank-row">
-              <span>Amount to Transfer:</span>
-              <strong id="bank-exact-amount">RM 0.00</strong>
+            <button onclick="resetStudentFlow()" class="text-xs font-semibold text-slate-500 hover:text-rose-600 px-3 py-1.5 rounded-lg hover:bg-rose-50 transition-colors">
+              End Session
+            </button>
+          </div>
+
+          <!-- File Manager Upload Area -->
+          <div id="dropzone" class="bg-white rounded-2xl border-2 border-dashed border-brand-300 hover:border-brand-500 bg-brand-50/20 hover:bg-brand-50/50 transition-all p-6 sm:p-8 text-center cursor-pointer group" onclick="document.getElementById('file-input').click()">
+            <input id="file-input" type="file" multiple accept=".pdf,.doc,.docx,.txt,.png,.jpg,.jpeg" class="hidden" onchange="handleFileSelect(event)" />
+            <div class="w-14 h-14 rounded-2xl bg-brand-100 text-brand-600 mx-auto flex items-center justify-center group-hover:scale-105 transition-transform">
+              <i data-lucide="folder-up" class="w-7 h-7"></i>
+            </div>
+            <h2 class="text-base sm:text-lg font-bold text-slate-900 mt-4">Tap to Browse Device File Manager</h2>
+            <p class="text-xs sm:text-sm text-slate-500 mt-1 max-w-md mx-auto">
+              Drag & drop or select files (<span class="font-semibold text-slate-700">PDF, DOCX, TXT, JPG, PNG</span>). PDF page counts are detected automatically.
+            </p>
+            <div class="mt-4 flex flex-wrap items-center justify-center gap-2">
+              <span class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-brand-600 text-white text-xs font-semibold shadow-sm group-hover:bg-brand-700">
+                <i data-lucide="plus" class="w-4 h-4"></i> Choose Files
+              </span>
+              <button type="button" onclick="event.stopPropagation(); addSampleDocument()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 text-xs font-semibold">
+                <i data-lucide="file-plus-2" class="w-4 h-4 text-brand-600"></i> + Add Sample Assignment (8 pgs)
+              </button>
+            </div>
+          </div>
+
+          <!-- Uploaded Files List -->
+          <div id="uploaded-files-wrapper" class="hidden space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-bold text-slate-800 flex items-center gap-2">
+                <i data-lucide="files" class="w-4 h-4 text-brand-600"></i>
+                <span>Uploaded Documents (<span id="file-count-badge">0</span>)</span>
+              </h3>
+              <button onclick="clearAllFiles()" class="text-xs font-medium text-rose-600 hover:underline">Clear all</button>
+            </div>
+
+            <div id="file-list-container" class="space-y-3">
+              <!-- Dynamic File Cards Rendered Here -->
             </div>
           </div>
         </div>
 
-        <div class="panel-footer">
-          <button class="btn btn-secondary" onclick="goToStudentStep(3)">← Back</button>
-          <button class="btn btn-success btn-lg" onclick="confirmPaymentAndPrint()">
-            ✅ I Have Paid — Start Printing
+        <!-- Right Column: Live Cost Breakdown & Checkout Card (5 cols) -->
+        <div class="lg:col-span-5 lg:sticky lg:top-24">
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="p-5 border-b border-slate-100 bg-slate-50/70 flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <i data-lucide="calculator" class="w-5 h-5 text-brand-600"></i>
+                <h3 class="font-bold text-slate-900">Printing Cost Summary</h3>
+              </div>
+              <span class="text-xs font-mono font-semibold px-2.5 py-1 rounded-md bg-slate-200/70 text-slate-700">MYR (RM)</span>
+            </div>
+
+            <div class="p-5 space-y-4">
+              <!-- Empty State when no files -->
+              <div id="summary-empty" class="py-8 text-center">
+                <p class="text-sm text-slate-400">Upload at least one file to calculate printing cost automatically.</p>
+              </div>
+
+              <!-- Active Calculation Details -->
+              <div id="summary-details" class="hidden space-y-4">
+                <div class="space-y-2.5 text-sm">
+                  <div class="flex justify-between text-slate-600">
+                    <span>Total Unique Pages</span>
+                    <span id="calc-unique-pages" class="font-semibold text-slate-900">0 pages</span>
+                  </div>
+                  <div class="flex justify-between text-slate-600">
+                    <span>Total Print Volume (with copies)</span>
+                    <span id="calc-total-pages" class="font-semibold text-slate-900">0 pages</span>
+                  </div>
+                  <div class="flex justify-between text-slate-600">
+                    <span>Black & White Pages</span>
+                    <span id="calc-bw-breakdown" class="font-medium text-slate-800">0 pgs (RM 0.00)</span>
+                  </div>
+                  <div class="flex justify-between text-slate-600">
+                    <span>Full Color Pages</span>
+                    <span id="calc-color-breakdown" class="font-medium text-brand-700">0 pgs (RM 0.00)</span>
+                  </div>
+                </div>
+
+                <!-- Itemized mini list -->
+                <div class="border-t border-dashed border-slate-200 pt-3">
+                  <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">Itemized Breakdown</p>
+                  <div id="calc-itemized-list" class="space-y-1.5 max-h-36 overflow-y-auto pr-1 text-xs">
+                    <!-- Populated via JS -->
+                  </div>
+                </div>
+
+                <!-- Total Amount Box -->
+                <div class="bg-slate-900 text-white rounded-2xl p-4 flex items-center justify-between">
+                  <div>
+                    <p class="text-xs text-slate-400">Total Amount Payable</p>
+                    <p class="text-[11px] text-emerald-400 mt-0.5">SST Inclusive (0% Student Rate)</p>
+                  </div>
+                  <div class="text-right">
+                    <span id="calc-grand-total" class="text-2xl sm:text-3xl font-extrabold font-mono tracking-tight text-white">RM 0.00</span>
+                  </div>
+                </div>
+
+                <button onclick="proceedToPayment()" class="w-full py-3.5 px-5 rounded-xl bg-brand-600 hover:bg-brand-700 active:scale-[0.99] text-white font-bold text-sm shadow-lg shadow-brand-600/20 transition-all flex items-center justify-center gap-2 cursor-pointer">
+                  <span>Proceed to Payment</span>
+                  <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- STEP 4: PAYMENT SELECTION (SCAN QR OR ACCOUNT NUMBER) -->
+      <div id="student-step-4" class="hidden max-w-2xl mx-auto">
+        <div class="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="p-5 sm:p-6 border-b border-slate-100 flex items-center justify-between">
+            <button onclick="backToConfig()" class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 px-3 py-1.5 rounded-lg hover:bg-slate-100">
+              <i data-lucide="arrow-left" class="w-4 h-4"></i> Back to Print Settings
+            </button>
+            <div class="text-right">
+              <span class="text-xs text-slate-500 block">Amount Due</span>
+              <span id="pay-amount-header" class="text-xl font-extrabold font-mono text-brand-600">RM 0.00</span>
+            </div>
+          </div>
+
+          <div class="p-6 sm:p-8 space-y-6">
+            <div class="text-center">
+              <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900">Choose Payment Method</h2>
+              <p class="text-sm text-slate-500 mt-1">Select DuitNow QR / e-Wallet or Direct Bank Account Transfer</p>
+            </div>
+
+            <!-- Payment Method Tabs -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <button id="pay-tab-qr" onclick="selectPaymentMethod('QR')" class="p-4 rounded-2xl border-2 border-duitnow-pink bg-pink-50/40 text-left transition-all cursor-pointer">
+                <div class="flex items-center justify-between mb-2">
+                  <span class="w-9 h-9 rounded-xl bg-duitnow-pink text-white flex items-center justify-center">
+                    <i data-lucide="qr-code" class="w-5 h-5"></i>
+                  </span>
+                  <span class="w-5 h-5 rounded-full border-2 border-duitnow-pink flex items-center justify-center">
+                    <span class="w-2.5 h-2.5 rounded-full bg-duitnow-pink"></span>
+                  </span>
+                </div>
+                <p class="font-bold text-sm text-slate-900">Scan QR Code</p>
+                <p class="text-xs text-slate-500 mt-0.5">DuitNow, TNG, MAE</p>
+              </button>
+
+              <button id="pay-tab-bank" onclick="selectPaymentMethod('BANK')" class="p-4 rounded-2xl border-2 border-slate-200 hover:border-slate-300 bg-white text-left transition-all cursor-pointer">
+                <div class="flex items-center justify-between mb-2">
+                  <span class="w-9 h-9 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center">
+                    <i data-lucide="landmark" class="w-5 h-5"></i>
+                  </span>
+                  <span class="w-5 h-5 rounded-full border-2 border-slate-300 flex items-center justify-center"></span>
+                </div>
+                <p class="font-bold text-sm text-slate-900">Account Number</p>
+                <p class="text-xs text-slate-500 mt-0.5">Online Banking</p>
+              </button>
+
+              <button id="pay-tab-cash" onclick="selectPaymentMethod('CASH')" class="p-4 rounded-2xl border-2 border-slate-200 hover:border-slate-300 bg-white text-left transition-all cursor-pointer">
+                <div class="flex items-center justify-between mb-2">
+                  <span class="w-9 h-9 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center">
+                    <i data-lucide="banknote" class="w-5 h-5"></i>
+                  </span>
+                  <span class="w-5 h-5 rounded-full border-2 border-slate-300 flex items-center justify-center"></span>
+                </div>
+                <p class="font-bold text-sm text-slate-900">Pay by Cash</p>
+                <p class="text-xs text-slate-500 mt-0.5">Pay at Counter</p>
+              </button>
+            </div>
+
+            <!-- Panel A: Scan QR Code -->
+            <div id="payment-panel-qr" class="bg-gradient-to-b from-pink-50/60 to-white border border-pink-200/80 rounded-2xl p-6 text-center space-y-4">
+              <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-duitnow-pink text-white text-xs font-bold">
+                <span>DuitNow QR</span>
+                <span>•</span>
+                <span id="qr-countdown">04:59</span>
+              </div>
+
+              <!-- Generated Payment QR -->
+              <div class="w-52 h-52 mx-auto bg-white p-3 rounded-2xl border-2 border-duitnow-pink shadow-md relative flex items-center justify-center">
+                <svg viewBox="0 0 120 120" class="w-full h-full" fill="#1e293b">
+                  <rect x="10" y="10" width="28" height="28" rx="4" fill="none" stroke="#ED2C67" stroke-width="6"/>
+                  <rect x="18" y="18" width="12" height="12" rx="2" fill="#ED2C67"/>
+                  <rect x="82" y="10" width="28" height="28" rx="4" fill="none" stroke="#ED2C67" stroke-width="6"/>
+                  <rect x="90" y="18" width="12" height="12" rx="2" fill="#ED2C67"/>
+                  <rect x="10" y="82" width="28" height="28" rx="4" fill="none" stroke="#ED2C67" stroke-width="6"/>
+                  <rect x="18" y="90" width="12" height="12" rx="2" fill="#ED2C67"/>
+                  <!-- QR Pattern -->
+                  <rect x="46" y="12" width="8" height="8"/><rect x="62" y="12" width="12" height="8"/>
+                  <rect x="46" y="26" width="16" height="8"/><rect x="12" y="46" width="14" height="8"/>
+                  <rect x="32" y="46" width="8" height="18"/><rect x="48" y="48" width="24" height="24" rx="5" fill="#ED2C67"/>
+                  <text x="60" y="63" text-anchor="middle" fill="white" font-size="9" font-weight="bold" font-family="sans-serif">RM</text>
+                  <rect x="78" y="46" width="12" height="8"/><rect x="96" y="46" width="14" height="16"/>
+                  <rect x="12" y="62" width="14" height="10"/><rect x="78" y="62" width="14" height="10"/>
+                  <rect x="46" y="80" width="8" height="16"/><rect x="60" y="80" width="16" height="8"/>
+                  <rect x="84" y="82" width="26" height="8"/><rect x="60" y="96" width="14" height="14"/>
+                  <rect x="84" y="96" width="10" height="14"/><rect x="100" y="96" width="10" height="14"/>
+                </svg>
+              </div>
+
+              <div>
+                <p class="text-xs text-slate-500">Merchant: <strong class="text-slate-800">PRINTHUB CAMPUS ENTERPRISE</strong></p>
+                <p class="text-lg font-extrabold font-mono text-duitnow-pink mt-0.5" id="qr-exact-amount">RM 0.00</p>
+              </div>
+            </div>
+
+            <!-- Panel B: Bank Account Transfer -->
+            <div id="payment-panel-bank" class="hidden bg-slate-50 border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-4">
+              <div class="flex items-center justify-between pb-3 border-b border-slate-200">
+                <div>
+                  <p class="text-xs text-slate-500">Bank Name</p>
+                  <p class="font-bold text-slate-900">Maybank Islamic Berhad</p>
+                </div>
+                <span class="px-2.5 py-1 rounded-lg bg-amber-400 text-slate-950 font-extrabold text-xs">MAYBANK</span>
+              </div>
+
+              <div class="flex items-center justify-between pb-3 border-b border-slate-200">
+                <div>
+                  <p class="text-xs text-slate-500">Account Number</p>
+                  <p id="bank-acc-num" class="font-mono font-extrabold text-lg text-slate-900 tracking-wide">5520 9812 4410</p>
+                </div>
+                <button type="button" onclick="copyAccountNumber()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-slate-300 hover:bg-slate-100 text-xs font-bold text-slate-700 shadow-xs cursor-pointer">
+                  <i data-lucide="copy" class="w-3.5 h-3.5"></i> Copy
+                </button>
+              </div>
+
+              <div class="grid grid-cols-2 gap-3 text-xs">
+                <div>
+                  <p class="text-slate-500">Account Holder</p>
+                  <p class="font-bold text-slate-800 mt-0.5">PrintHub Campus Ent.</p>
+                </div>
+                <div>
+                  <p class="text-slate-500">Payment Reference</p>
+                  <p id="bank-ref-code" class="font-mono font-bold text-brand-600 mt-0.5">PRT-REF-882</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- Panel C: Cash Payment at Counter -->
+            <div id="payment-panel-cash" class="hidden bg-amber-50/60 border border-amber-200 rounded-2xl p-5 sm:p-6 space-y-4">
+              <div class="flex items-start gap-3">
+                <div class="w-10 h-10 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0">
+                  <i data-lucide="store" class="w-5 h-5"></i>
+                </div>
+                <div>
+                  <h3 class="font-bold text-sm text-slate-900">Pay Cash at Counter 1</h3>
+                  <p class="text-xs text-slate-600 mt-0.5">
+                    Proceed to the staff counter and pay <strong id="cash-exact-amount" class="text-slate-900 font-mono">RM 0.00</strong> in cash. The staff will generate a <strong>6-character Transaction Code</strong> to unlock your printing.
+                  </p>
+                </div>
+              </div>
+
+              <div class="bg-white rounded-xl border border-amber-200/80 p-4 space-y-3">
+                <div class="flex items-center justify-between text-xs">
+                  <span class="text-slate-500">Your Session Reference:</span>
+                  <span id="cash-session-ref" class="font-mono font-bold text-slate-800 bg-slate-100 px-2 py-0.5 rounded">REQ-000</span>
+                </div>
+
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 mb-1.5">Enter Staff Transaction Code</label>
+                  <div class="flex gap-2">
+                    <input id="input-cash-tx-code" type="text" maxlength="10" placeholder="e.g. CSH-8492" class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 font-mono text-sm font-extrabold uppercase tracking-wider text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-amber-500" />
+                    <button type="button" onclick="verifyCashCodeAndPrint()" class="px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs sm:text-sm shadow-sm transition-all flex items-center gap-1.5 cursor-pointer shrink-0">
+                      <i data-lucide="key-round" class="w-4 h-4"></i>
+                      <span>Verify & Print</span>
+                    </button>
+                  </div>
+                  <p id="cash-code-error" class="hidden text-xs font-semibold text-rose-600 mt-1.5"></p>
+                </div>
+              </div>
+
+              <div class="flex items-center justify-between pt-1 text-xs text-amber-800">
+                <span>Need to generate a code as staff?</span>
+                <button type="button" onclick="switchMode('staff')" class="font-bold underline hover:text-amber-950 cursor-pointer">Open Staff Dashboard →</button>
+              </div>
+            </div>
+
+            <!-- Confirm Payment Trigger (For QR & Bank Transfer) -->
+            <button id="btn-confirm-online-payment" onclick="confirmPaymentAndStartPrinting()" class="w-full py-4 px-6 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white font-bold text-sm sm:text-base shadow-lg shadow-emerald-600/25 transition-all flex items-center justify-center gap-2 cursor-pointer">
+              <i data-lucide="shield-check" class="w-5 h-5"></i>
+              <span>Confirm Payment & Start Printing Now</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- STEP 5: LIVE PRINTING PROGRESS & PICKUP TICKET -->
+      <div id="student-step-5" class="hidden max-w-xl mx-auto">
+        <div class="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden text-center">
+          <!-- Top Ticket Banner -->
+          <div id="print-status-banner" class="bg-brand-600 p-6 sm:p-8 text-white transition-colors duration-500">
+            <div class="w-16 h-16 rounded-2xl bg-white/15 backdrop-blur-xs mx-auto flex items-center justify-center mb-4 relative">
+              <i id="print-status-icon" data-lucide="printer" class="w-8 h-8 text-white animate-bounce"></i>
+            </div>
+            <span class="inline-block px-3 py-1 rounded-full bg-black/20 text-xs font-mono font-bold tracking-wider uppercase mb-2">
+              Queue Ticket
+            </span>
+            <h2 id="ticket-order-id" class="text-3xl sm:text-4xl font-extrabold font-mono tracking-tight">#PRT-105</h2>
+            <p id="print-status-subtitle" class="text-blue-100 text-sm mt-2">Sending documents to Kiosk Printer #01...</p>
+          </div>
+
+          <div class="p-6 sm:p-8 space-y-6">
+            <!-- Animated Progress Bar -->
+            <div class="space-y-2 text-left">
+              <div class="flex items-center justify-between text-xs font-bold">
+                <span id="printing-progress-label" class="text-brand-600">Initializing spooler...</span>
+                <span id="printing-progress-percent" class="font-mono text-slate-700">0%</span>
+              </div>
+              <div class="w-full h-3.5 bg-slate-100 rounded-full overflow-hidden p-0.5 border border-slate-200">
+                <div id="printing-progress-bar" class="h-full bg-brand-600 rounded-full transition-all duration-300" style="width: 5%"></div>
+              </div>
+            </div>
+
+            <!-- Ticket Summary Receipt -->
+            <div class="bg-slate-50 rounded-2xl border border-slate-200 p-4 text-left space-y-2.5 text-xs">
+              <div class="flex justify-between">
+                <span class="text-slate-500">Student</span>
+                <span id="ticket-student-name" class="font-bold text-slate-900">Aiman Hakim</span>
+              </div>
+              <div class="flex justify-between">
+                <span class="text-slate-500">Total Pages & Mode</span>
+                <span id="ticket-pages-info" class="font-bold text-slate-900">12 pages (B&W + Color)</span>
+              </div>
+              <div class="flex justify-between">
+                <span class="text-slate-500">Payment Method</span>
+                <span id="ticket-payment-method" class="font-bold text-slate-900">DuitNow QR</span>
+              </div>
+              <div class="flex justify-between pt-2 border-t border-slate-200 text-sm">
+                <span class="font-bold text-slate-700">Paid Amount</span>
+                <span id="ticket-paid-amount" class="font-extrabold font-mono text-emerald-600">RM 4.40</span>
+              </div>
+            </div>
+
+            <!-- Staff Monitoring Notice -->
+            <div id="staff-handoff-notice" class="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-start gap-3 text-left">
+              <i data-lucide="user-check" class="w-5 h-5 text-amber-600 shrink-0 mt-0.5"></i>
+              <div>
+                <p class="font-bold">Monitored by Counter Staff</p>
+                <p class="mt-0.5 text-amber-800">Your print job is live on the Staff Dashboard. Once printed and verified by staff, collect your pages at Counter 1 using ticket <strong id="ticket-inline-ref">#PRT-105</strong>.</p>
+              </div>
+            </div>
+
+            <div class="flex flex-col sm:flex-row gap-3 pt-2">
+              <button onclick="switchMode('staff')" class="flex-1 py-3 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer">
+                <i data-lucide="eye" class="w-4 h-4"></i>
+                <span>View on Staff Dashboard</span>
+              </button>
+              <button onclick="resetStudentFlow()" class="flex-1 py-3 px-4 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-700 font-bold text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer">
+                <i data-lucide="plus-circle" class="w-4 h-4"></i>
+                <span>Print Another File</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- MODE 2: STAFF MONITORING & SALES DASHBOARD                            -->
+    <!-- ===================================================================== -->
+    <section id="view-staff" class="hidden space-y-6">
+
+      <!-- Dashboard Header & Actions -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 class="text-2xl font-extrabold text-slate-900 tracking-tight">Staff Monitoring & Sales Counter</h1>
+          <p class="text-sm text-slate-500">Monitor student print jobs in real time, confirm printed pages, and verify student handoff.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2.5">
+          <button onclick="openCashCodeModal()" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs sm:text-sm shadow-sm cursor-pointer">
+            <i data-lucide="key-round" class="w-4 h-4"></i>
+            <span>Generate Cash Code</span>
+          </button>
+          <button onclick="openPricingModal()" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-slate-800 font-semibold text-xs sm:text-sm shadow-xs cursor-pointer">
+            <i data-lucide="sliders-horizontal" class="w-4 h-4 text-brand-600"></i>
+            <span>Edit Rates (RM)</span>
+          </button>
+          <button onclick="resetDemoData()" class="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-slate-200/70 hover:bg-slate-200 text-slate-700 font-semibold text-xs sm:text-sm cursor-pointer" title="Reset sample orders">
+            <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
           </button>
         </div>
       </div>
 
-      <!-- STEP 5: PRINTING IN PROGRESS & PICKUP TICKET -->
-      <div id="student-step-5" class="card step-panel">
-        <div class="printing-status-box">
-          <div id="print-spinner" class="printer-anim">🖨️</div>
-          <h2 id="print-status-title">Printing Your Pages...</h2>
-          <p id="print-status-desc">Your job has been sent to Printer #01 and logged on the Staff Monitor.</p>
-
-          <div class="progress-track">
-            <div id="print-progress-bar" class="progress-fill" style="width: 0%"></div>
+      <!-- Real-Time Sales KPI Cards -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <!-- Total Revenue Today -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Total Sales Today</span>
+            <span class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+              <i data-lucide="banknote" class="w-5 h-5"></i>
+            </span>
           </div>
-          <div class="progress-meta">
-            <span id="print-progress-text">Initializing print spooler...</span>
-            <span id="print-progress-pct">0%</span>
+          <p id="kpi-revenue" class="text-2xl sm:text-3xl font-extrabold font-mono text-slate-900 mt-3">RM 0.00</p>
+          <p class="text-xs text-emerald-600 font-medium mt-1 flex items-center gap-1">
+            <i data-lucide="trending-up" class="w-3.5 h-3.5"></i> Verified paid transactions
+          </p>
+        </div>
+
+        <!-- Total Pages Printed -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Total Pages Printed</span>
+            <span class="w-9 h-9 rounded-xl bg-blue-50 text-brand-600 flex items-center justify-center">
+              <i data-lucide="file-stack" class="w-5 h-5"></i>
+            </span>
           </div>
+          <p id="kpi-total-pages" class="text-2xl sm:text-3xl font-extrabold font-mono text-slate-900 mt-3">0</p>
+          <p id="kpi-pages-split" class="text-xs text-slate-500 font-medium mt-1">0 B&W • 0 Color</p>
+        </div>
 
-          <div class="ticket-card">
-            <div class="ticket-header">
-              <span>QUEUE PICKUP TICKET</span>
-              <strong id="ticket-order-id">#PRT-103</strong>
-            </div>
-            <div class="ticket-body">
-              <div><span>Student:</span> <strong id="ticket-student">Student</strong></div>
-              <div><span>Total Pages:</span> <strong id="ticket-pages">0 pages</strong></div>
-              <div><span>Payment:</span> <strong id="ticket-payment">DuitNow QR (PAID)</strong></div>
-              <div><span>Amount Paid:</span> <strong id="ticket-amount">RM 0.00</strong></div>
-              <div><span>Staff Counter Status:</span> <span id="ticket-staff-status" class="status-pill printing">Printing</span></div>
-            </div>
+        <!-- Active / Pending Confirmation -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Needs Staff Action</span>
+            <span class="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+              <i data-lucide="printer" class="w-5 h-5"></i>
+            </span>
           </div>
+          <p id="kpi-active-jobs" class="text-2xl sm:text-3xl font-extrabold font-mono text-slate-900 mt-3">0</p>
+          <p class="text-xs text-amber-700 font-medium mt-1">Printing or awaiting pickup</p>
+        </div>
 
-          <div class="ticket-actions">
-            <button class="btn btn-outline" onclick="switchView('staff')">👀 View on Staff Monitor</button>
-            <button class="btn btn-primary" onclick="resetStudentFlow()">+ Start New Print Job</button>
+        <!-- Completed Handoffs -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Handed to Students</span>
+            <span class="w-9 h-9 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center">
+              <i data-lucide="check-check" class="w-5 h-5"></i>
+            </span>
           </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ==================== STAFF DASHBOARD ==================== -->
-    <section id="view-staff" class="view-section">
-      <div class="staff-top-bar">
-        <div>
-          <h2>Staff Sales & Print Queue Monitor</h2>
-          <p class="muted">Monitor live student print jobs, verify printed pages, and confirm handover.</p>
-        </div>
-        <button class="btn btn-outline" onclick="openRateModal()">⚙️ Edit Rates (RM)</button>
-      </div>
-
-      <!-- KPI Cards -->
-      <div class="kpi-grid">
-        <div class="kpi-card">
-          <span class="kpi-label">Total Sales Today</span>
-          <strong class="kpi-value" id="kpi-total-sales">RM 0.00</strong>
-          <span class="kpi-sub" id="kpi-paid-orders">0 paid transactions</span>
-        </div>
-        <div class="kpi-card">
-          <span class="kpi-label">Total Pages Printed</span>
-          <strong class="kpi-value" id="kpi-total-pages">0</strong>
-          <span class="kpi-sub" id="kpi-page-split">0 B&W · 0 Color</span>
-        </div>
-        <div class="kpi-card">
-          <span class="kpi-label">Awaiting Print / Pickup</span>
-          <strong class="kpi-value" id="kpi-active-jobs">0</strong>
-          <span class="kpi-sub">Requires staff verification</span>
-        </div>
-        <div class="kpi-card">
-          <span class="kpi-label">Handed Over to Students</span>
-          <strong class="kpi-value" id="kpi-completed-jobs">0</strong>
-          <span class="kpi-sub">Completed orders</span>
+          <p id="kpi-completed-jobs" class="text-2xl sm:text-3xl font-extrabold font-mono text-slate-900 mt-3">0</p>
+          <p class="text-xs text-slate-500 font-medium mt-1">Confirmed & collected</p>
         </div>
       </div>
 
-      <!-- Filter Tabs -->
-      <div class="filter-bar">
-        <button class="filter-btn active" onclick="filterStaffOrders('all', this)">All Jobs</button>
-        <button class="filter-btn" onclick="filterStaffOrders('Printing', this)">Printing</button>
-        <button class="filter-btn" onclick="filterStaffOrders('Printed - Ready', this)">Printed (Ready)</button>
-        <button class="filter-btn" onclick="filterStaffOrders('Completed', this)">Given to Student</button>
-      </div>
+      <!-- Live Order Monitoring Table Card -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="p-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+            <h2 class="font-bold text-slate-900">Live Print Queue & Sales Ledger</h2>
+          </div>
 
-      <!-- Orders Table -->
-      <div class="card table-card">
-        <div class="table-responsive">
-          <table class="orders-table">
+          <!-- Status Filter Pills -->
+          <div class="flex flex-wrap items-center gap-1.5 text-xs">
+            <button onclick="setOrderFilter('ALL')" id="filter-ALL" class="px-3 py-1.5 rounded-lg font-semibold bg-slate-900 text-white cursor-pointer">All Orders</button>
+            <button onclick="setOrderFilter('ACTIVE')" id="filter-ACTIVE" class="px-3 py-1.5 rounded-lg font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 cursor-pointer">Action Needed</button>
+            <button onclick="setOrderFilter('COMPLETED')" id="filter-COMPLETED" class="px-3 py-1.5 rounded-lg font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 cursor-pointer">Completed</button>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
             <thead>
-              <tr>
-                <th>Order ID</th>
-                <th>Student / Time</th>
-                <th>Files & Specs</th>
-                <th>Pages (B&W / Color)</th>
-                <th>Payment</th>
-                <th>Total (RM)</th>
-                <th>Status</th>
-                <th>Staff Action</th>
+              <tr class="bg-slate-50/90 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                <th class="py-3.5 px-4">Order ID</th>
+                <th class="py-3.5 px-4">Student</th>
+                <th class="py-3.5 px-4">Files & Pages</th>
+                <th class="py-3.5 px-4">Color Mode</th>
+                <th class="py-3.5 px-4">Amount (RM)</th>
+                <th class="py-3.5 px-4">Payment</th>
+                <th class="py-3.5 px-4">Print Status</th>
+                <th class="py-3.5 px-4 text-right">Staff Confirmation</th>
               </tr>
             </thead>
-            <tbody id="staff-orders-tbody"></tbody>
+            <tbody id="staff-orders-tbody" class="divide-y divide-slate-100 text-sm">
+              <!-- Populated dynamically via JS -->
+            </tbody>
           </table>
         </div>
       </div>
+
     </section>
+
   </main>
 
-  <!-- Rate Settings Modal -->
-  <div id="rate-modal" class="modal hidden">
-    <div class="modal-content">
-      <h3>Configure Printing Rates (RM)</h3>
-      <div class="form-group">
-        <label for="input-bw-rate">Black & White Rate per Page (RM)</label>
-        <input type="number" id="input-bw-rate" step="0.05" min="0.05" value="0.20" />
+  <!-- Staff Pricing Settings Modal -->
+  <div id="pricing-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-3xl border border-slate-200 max-w-md w-full p-6 shadow-2xl space-y-5">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center">
+            <i data-lucide="tag" class="w-5 h-5"></i>
+          </div>
+          <h3 class="font-bold text-lg text-slate-900">Configure Printing Rates</h3>
+        </div>
+        <button onclick="closePricingModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
       </div>
-      <div class="form-group">
-        <label for="input-color-rate">Color Rate per Page (RM)</label>
-        <input type="number" id="input-color-rate" step="0.10" min="0.10" value="1.00" />
+
+      <p class="text-xs text-slate-500">Adjust per-page pricing in Malaysian Ringgit (RM). Changes apply immediately to the Student Kiosk.</p>
+
+      <div class="space-y-4">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Black & White Rate (A4 / page)</label>
+          <div class="relative">
+            <span class="absolute left-3.5 top-2.5 text-sm font-bold text-slate-400">RM</span>
+            <input id="setting-bw-rate" type="number" step="0.05" min="0.05" class="w-full pl-11 pr-4 py-2.5 rounded-xl border border-slate-300 font-mono text-sm font-bold focus:outline-none focus:ring-2 focus:ring-brand-500" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Full Color Rate (A4 / page)</label>
+          <div class="relative">
+            <span class="absolute left-3.5 top-2.5 text-sm font-bold text-slate-400">RM</span>
+            <input id="setting-color-rate" type="number" step="0.10" min="0.10" class="w-full pl-11 pr-4 py-2.5 rounded-xl border border-slate-300 font-mono text-sm font-bold focus:outline-none focus:ring-2 focus:ring-brand-500" />
+          </div>
+        </div>
+
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600">
+          <strong>Note:</strong> A3 paper size automatically multiplies the base page rate by <strong>2.0x</strong>.
+        </div>
       </div>
-      <div class="modal-actions">
-        <button class="btn btn-secondary" onclick="closeRateModal()">Cancel</button>
-        <button class="btn btn-primary" onclick="saveRates()">Save Rates</button>
+
+      <div class="flex gap-3 pt-2">
+        <button onclick="closePricingModal()" class="flex-1 py-2.5 px-4 rounded-xl border border-slate-300 text-slate-700 font-semibold text-sm hover:bg-slate-50 cursor-pointer">Cancel</button>
+        <button onclick="savePricingRates()" class="flex-1 py-2.5 px-4 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-sm shadow-md cursor-pointer">Save Rates</button>
       </div>
     </div>
   </div>
 
-  <div id="toast" class="toast hidden"></div>
+  <!-- Staff Cash Transaction Code Generator Modal -->
+  <div id="cash-code-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-3xl border border-slate-200 max-w-md w-full p-6 shadow-2xl space-y-5">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+            <i data-lucide="banknote" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h3 class="font-bold text-lg text-slate-900">Cash Payment Code</h3>
+            <p class="text-[11px] text-slate-500">Issue after collecting cash at counter</p>
+          </div>
+        </div>
+        <button onclick="closeCashCodeModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
 
+      <div class="space-y-3">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Cash Collected (RM)</label>
+            <div class="relative">
+              <span class="absolute left-3 top-2.5 text-xs font-bold text-slate-400">RM</span>
+              <input id="staff-cash-amount" type="number" step="0.10" min="0.10" placeholder="0.00" class="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-300 font-mono text-sm font-bold focus:outline-none focus:ring-2 focus:ring-amber-500" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Student / Ref (Opt.)</label>
+            <input id="staff-cash-note" type="text" placeholder="e.g. Aiman" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
+          </div>
+        </div>
+
+        <button onclick="generateNewCashCode()" class="w-full py-2.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-sm shadow-sm transition-all flex items-center justify-center gap-2 cursor-pointer">
+          <i data-lucide="sparkles" class="w-4 h-4"></i>
+          <span>Generate Transaction Code</span>
+        </button>
+      </div>
+
+      <!-- Newly Generated Code Highlight Box -->
+      <div id="generated-code-box" class="hidden bg-slate-900 text-white rounded-2xl p-4 text-center space-y-2">
+        <p class="text-[11px] uppercase tracking-wider text-amber-400 font-bold">Active Transaction Code</p>
+        <div class="flex items-center justify-center gap-3">
+          <span id="display-generated-code" class="text-2xl sm:text-3xl font-extrabold font-mono tracking-widest text-white">CSH-0000</span>
+          <button onclick="copyGeneratedCashCode()" class="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white cursor-pointer" title="Copy Code">
+            <i data-lucide="copy" class="w-4 h-4"></i>
+          </button>
+        </div>
+        <p class="text-xs text-slate-300">Give this code to the student to enter on their screen.</p>
+      </div>
+
+      <!-- Active / Recent Issued Codes List -->
+      <div class="border-t border-slate-100 pt-3">
+        <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">Issued Cash Codes</p>
+        <div id="issued-cash-codes-list" class="space-y-2 max-h-40 overflow-y-auto pr-1 text-xs">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Application Logic -->
   <script src="js/app.js"></script>
 </body>
 </html>
