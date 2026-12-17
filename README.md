@@ -10,7 +10,7 @@
 
 ## Preview
 
-[![PrintHub MY screenshot (landscape)](./assets/image.png)](./assets/image.png)
+![PrintHub MY screenshot (landscape)](assets/images/image.png)
 
 *Select the screenshot to view it at full size.*
 
