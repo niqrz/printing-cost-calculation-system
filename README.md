@@ -1,19 +1,41 @@
 # PrintHub MY — Printing Cost Calculation System
 
-An interactive web-based **Printing Cost Calculation & Sales Monitoring System** built with **HTML, CSS, and Vanilla JavaScript**.
+> Calculate printing costs and monitor sales with PrintHub MY.
 
-## Folder Structure
-```text
-printing-cost-calculation-system/
-├── index.html        # Main UI (Student Self-Service Portal & Staff Dashboard)
-├── css/
-│   └── style.css     # Responsive layout, stepper, QR scanner animation & dashboard styles
-├── js/
-│   └── app.js        # PDF page detection (PDF.js), cost calculation, payment & staff queue logic
-└── README.md         # Project overview & usage guide
-```
+**Tech:** HTML · CSS · Vanilla JavaScript
 
-## How to Run
-1. Extract the ZIP archive.
-2. Double-click `index.html` to open it in any modern web browser (Chrome, Edge, Firefox, Safari).
-3. Use the top navigation bar to switch between the **Student Portal** and **Staff Dashboard**.
+## Jump to
+
+[About](#about) · [Workflow](#workflow) · [Preview](#preview)
+
+## Preview
+
+[![PrintHub MY screenshot (landscape)](./assets/image.png)](./assets/image.png)
+
+*Select the screenshot to view it at full size.*
+
+## About
+
+PrintHub MY is an interactive web-based **Printing Cost Calculation & Sales Monitoring System**.
+
+<details>
+<summary>Project details</summary>
+
+Built with HTML, CSS, and Vanilla JavaScript.
+
+</details>
+
+## Workflow
+
+The system takes an order from customer specifications through cost calculation to a client-ready quotation:
+
+1. **User input and specification selection** — Enter job details, quantity, dimensions, and paper stock.
+2. **Printing specifications and press setup** — Choose the printing method and sides, then set up plates, run count, and ink coverage.
+3. **Finishing and post-press operations** — Select lamination or special finishing, binding, and other post-press options.
+4. **Core calculation engine** — Calculate sheet yield, setup and run costs, ink and plate preparation, finishing, overhead, waste, and markup.
+5. **Cost breakdown and summary reporting** — Review material, printing, finishing, and setup costs, as well as total production cost, selling price, and unit price.
+6. **Output and client quotation** — Generate a detailed quotation, export or print a PDF invoice, save calculations locally, and adjust pricing tiers.
+
+Calculations run client-side, with dynamic quantity-tier pricing and an interactive cost breakdown.
+
+
