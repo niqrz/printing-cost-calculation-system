@@ -12,8 +12,14 @@ const STORAGE_KEY_CASH_CODES = 'printhub_my_cash_codes_v1';
 
 let rates = JSON.parse(localStorage.getItem(STORAGE_KEY_RATES)) || {
   bw: 0.20,
-  color: 1.00
+  colorLow: 0.50,   // 1% - 14.9% color ink coverage
+  colorMed: 0.80,   // 15% - 40% color ink coverage
+  colorHigh: 1.20   // > 40% color ink coverage
 };
+// Migrate older saved rates if missing ink tiers
+if (typeof rates.colorLow !== 'number') rates.colorLow = 0.50;
+if (typeof rates.colorMed !== 'number') rates.colorMed = 0.80;
+if (typeof rates.colorHigh !== 'number') rates.colorHigh = 1.20;
 
 // Pre-seeded demo code + dynamically generated codes by staff
 let cashCodes = JSON.parse(localStorage.getItem(STORAGE_KEY_CASH_CODES)) || [
@@ -200,8 +206,14 @@ function switchMode(mode) {
 }
 
 function updateRatePreviews() {
-  document.getElementById('rate-preview-bw').textContent = `RM ${rates.bw.toFixed(2)}`;
-  document.getElementById('rate-preview-color').textContent = `RM ${rates.color.toFixed(2)}`;
+  const bwEl = document.getElementById('rate-preview-bw');
+  const lowEl = document.getElementById('rate-preview-color-low');
+  const medEl = document.getElementById('rate-preview-color-med');
+  const highEl = document.getElementById('rate-preview-color-high');
+  if (bwEl) bwEl.textContent = `RM ${rates.bw.toFixed(2)}`;
+  if (lowEl) lowEl.textContent = `RM ${rates.colorLow.toFixed(2)}`;
+  if (medEl) medEl.textContent = `RM ${rates.colorMed.toFixed(2)}`;
+  if (highEl) highEl.textContent = `RM ${rates.colorHigh.toFixed(2)}`;
 }
 
 function updateStepperUI(activeStep) {
@@ -299,18 +311,112 @@ function handleFileSelect(event) {
   }
 }
 
+
+function classifyInkCoverage(colorPct) {
+  if (colorPct < 1.0) return 'BW';
+  if (colorPct < 15.0) return 'LOW';
+  if (colorPct <= 40.0) return 'MED';
+  return 'HIGH';
+}
+
+function getTierRate(tier) {
+  if (tier === 'LOW') return rates.colorLow;
+  if (tier === 'MED') return rates.colorMed;
+  if (tier === 'HIGH') return rates.colorHigh;
+  return rates.bw;
+}
+
+function getTierLabel(tier) {
+  if (tier === 'LOW') return 'Light Color';
+  if (tier === 'MED') return 'Med Color';
+  if (tier === 'HIGH') return 'Heavy Color';
+  return 'B&W';
+}
+
+function analyzeCanvasInkCoverage(canvas) {
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  const { width, height } = canvas;
+  const imgData = ctx.getImageData(0, 0, width, height).data;
+  const totalPixels = width * height;
+  if (!totalPixels) return { colorPct: 0, tier: 'BW' };
+
+  let coloredPixels = 0;
+  for (let i = 0; i < imgData.length; i += 4) {
+    const r = imgData[i];
+    const g = imgData[i + 1];
+    const b = imgData[i + 2];
+    const a = imgData[i + 3];
+    if (a < 20) continue;
+
+    const max = Math.max(r, g, b);
+    const min = Math.min(r, g, b);
+    const spread = max - min;
+    if (spread > 22 && max > 40) {
+      coloredPixels++;
+    }
+  }
+
+  const colorPct = parseFloat(((coloredPixels / totalPixels) * 100).toFixed(1));
+  return { colorPct, tier: classifyInkCoverage(colorPct) };
+}
+
+async function analyzeImageFileInk(file) {
+  return new Promise((resolve) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const maxDim = 220;
+      const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(img.width * scale));
+      canvas.height = Math.max(1, Math.round(img.height * scale));
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      URL.revokeObjectURL(url);
+      resolve(analyzeCanvasInkCoverage(canvas));
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      resolve({ colorPct: 0, tier: 'BW' });
+    };
+    img.src = url;
+  });
+}
+
 async function processFiles(fileList) {
   for (const file of fileList) {
     const ext = file.name.split('.').pop().toLowerCase();
     let detectedPages = 1;
     let isAutoDetected = false;
+    let pageAnalysis = [];
 
     if (ext === 'pdf' && window.pdfjsLib) {
       try {
+        showToast(`Analyzing ink coverage for ${file.name}...`, 'info');
         const arrayBuffer = await file.arrayBuffer();
         const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
         detectedPages = pdf.numPages || 1;
         isAutoDetected = true;
+
+        const maxAnalyze = Math.min(detectedPages, 30);
+        for (let p = 1; p <= maxAnalyze; p++) {
+          const page = await pdf.getPage(p);
+          const viewport = page.getViewport({ scale: 0.35 });
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.round(viewport.width));
+          canvas.height = Math.max(1, Math.round(viewport.height));
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          await page.render({ canvasContext: ctx, viewport }).promise;
+          const result = analyzeCanvasInkCoverage(canvas);
+          pageAnalysis.push({ page: p, colorPct: result.colorPct, tier: result.tier });
+        }
+        for (let p = maxAnalyze + 1; p <= detectedPages; p++) {
+          pageAnalysis.push({ page: p, colorPct: 0, tier: 'BW' });
+        }
       } catch (err) {
         console.warn('PDF parse fallback:', err);
         detectedPages = Math.max(1, Math.round(file.size / 45000));
@@ -318,10 +424,13 @@ async function processFiles(fileList) {
     } else if (['jpg', 'jpeg', 'png'].includes(ext)) {
       detectedPages = 1;
       isAutoDetected = true;
+      const result = await analyzeImageFileInk(file);
+      pageAnalysis.push({ page: 1, colorPct: result.colorPct, tier: result.tier });
     } else {
-      // Estimate pages for DOCX/TXT based on byte size
       detectedPages = Math.max(1, Math.ceil(file.size / 18000));
     }
+
+    const hasAnyColor = pageAnalysis.some(p => p.tier !== 'BW');
 
     studentSession.files.push({
       id: 'file-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
@@ -329,16 +438,17 @@ async function processFiles(fileList) {
       sizeLabel: formatBytes(file.size),
       pages: detectedPages,
       copies: 1,
-      colorMode: 'BW',
+      colorMode: hasAnyColor ? 'AUTO_INK' : 'BW',
       paperSize: 'A4',
       sides: 'SINGLE',
-      isAutoDetected
+      isAutoDetected,
+      pageAnalysis
     });
   }
 
   updateStepperUI(3);
   renderUploadedFiles();
-  showToast(`${fileList.length} file(s) added to print queue.`, 'success');
+  showToast(`${fileList.length} file(s) analyzed and added to print queue.`, 'success');
 }
 
 function addSampleDocument() {
@@ -348,20 +458,31 @@ function addSampleDocument() {
     'Group_Project_Slides.pdf'
   ];
   const randomName = sampleNames[studentSession.files.length % sampleNames.length];
+  const sampleAnalysis = [
+    { page: 1, colorPct: 0.2, tier: 'BW' },
+    { page: 2, colorPct: 0.0, tier: 'BW' },
+    { page: 3, colorPct: 7.4, tier: 'LOW' },
+    { page: 4, colorPct: 0.4, tier: 'BW' },
+    { page: 5, colorPct: 24.8, tier: 'MED' },
+    { page: 6, colorPct: 11.2, tier: 'LOW' },
+    { page: 7, colorPct: 0.1, tier: 'BW' },
+    { page: 8, colorPct: 58.6, tier: 'HIGH' }
+  ];
   studentSession.files.push({
     id: 'file-' + Date.now(),
     name: randomName,
     sizeLabel: '1.4 MB',
     pages: 8,
     copies: 1,
-    colorMode: 'BW',
+    colorMode: 'AUTO_INK',
     paperSize: 'A4',
     sides: 'SINGLE',
-    isAutoDetected: true
+    isAutoDetected: true,
+    pageAnalysis: sampleAnalysis
   });
   updateStepperUI(3);
   renderUploadedFiles();
-  showToast(`Added sample file: ${randomName} (8 pages)`, 'info');
+  showToast(`Added sample file: ${randomName} (4 B&W, 4 Ink-Tiered Color pgs)`, 'info');
 }
 
 function formatBytes(bytes) {
@@ -407,25 +528,57 @@ function calculateTotals() {
 
   const itemized = studentSession.files.map(file => {
     const docTotalPages = file.pages * file.copies;
-    const baseRate = file.colorMode === 'COLOR' ? rates.color : rates.bw;
     const sizeMultiplier = file.paperSize === 'A3' ? 2 : 1;
-    const effectiveRate = baseRate * sizeMultiplier;
-    const subtotal = docTotalPages * effectiveRate;
+
+    let docBwPages = 0;
+    let docColorPages = 0;
+    let docBwCost = 0;
+    let docColorCost = 0;
+    let tierCounts = { BW: 0, LOW: 0, MED: 0, HIGH: 0 };
+
+    if (file.colorMode === 'BW') {
+      docBwPages = docTotalPages;
+      docBwCost = docTotalPages * rates.bw * sizeMultiplier;
+      tierCounts.BW = file.pages;
+    } else if (file.pageAnalysis && file.pageAnalysis.length > 0) {
+      for (let i = 0; i < file.pages; i++) {
+        const analysis = file.pageAnalysis[i] || { tier: 'BW', colorPct: 0 };
+        const tier = analysis.tier || 'BW';
+        const pageRate = getTierRate(tier) * sizeMultiplier;
+        tierCounts[tier] = (tierCounts[tier] || 0) + 1;
+
+        if (tier === 'BW') {
+          docBwPages += file.copies;
+          docBwCost += pageRate * file.copies;
+        } else {
+          docColorPages += file.copies;
+          docColorCost += pageRate * file.copies;
+        }
+      }
+    } else {
+      const fallbackRate = rates.colorLow * sizeMultiplier;
+      docColorPages = docTotalPages;
+      docColorCost = docTotalPages * fallbackRate;
+      tierCounts.LOW = file.pages;
+    }
+
+    const subtotal = docBwCost + docColorCost;
+    const effectiveRate = docTotalPages > 0 ? subtotal / docTotalPages : rates.bw * sizeMultiplier;
 
     uniquePages += file.pages;
     totalPages += docTotalPages;
-    if (file.colorMode === 'COLOR') {
-      colorPages += docTotalPages;
-      colorCost += subtotal;
-    } else {
-      bwPages += docTotalPages;
-      bwCost += subtotal;
-    }
+    bwPages += docBwPages;
+    colorPages += docColorPages;
+    bwCost += docBwCost;
+    colorCost += docColorCost;
     grandTotal += subtotal;
 
     return {
       ...file,
       docTotalPages,
+      docBwPages,
+      docColorPages,
+      tierCounts,
       effectiveRate,
       subtotal
     };
@@ -490,10 +643,10 @@ function renderUploadedFiles() {
           <label class="block text-[11px] font-semibold text-slate-500 mb-1">Color Mode</label>
           <div class="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-xl">
             <button type="button" onclick="updateFileConfig('${file.id}', 'colorMode', 'BW')" class="py-1.5 px-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${file.colorMode === 'BW' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'}">
-              B&W (RM ${rates.bw.toFixed(2)})
+              B&W (RM ${rates.bw.toFixed(2)}/pg)
             </button>
-            <button type="button" onclick="updateFileConfig('${file.id}', 'colorMode', 'COLOR')" class="py-1.5 px-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${file.colorMode === 'COLOR' ? 'bg-brand-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'}">
-              Color (RM ${rates.color.toFixed(2)})
+            <button type="button" onclick="updateFileConfig('${file.id}', 'colorMode', 'AUTO_INK')" class="py-1.5 px-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${file.colorMode !== 'BW' ? 'bg-brand-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'}">
+              Auto Ink Color
             </button>
           </div>
         </div>
@@ -527,6 +680,35 @@ function renderUploadedFiles() {
           </select>
         </div>
       </div>
+
+      <!-- Per-Page Ink Coverage Breakdown -->
+      ${file.colorMode !== 'BW' && file.pageAnalysis && file.pageAnalysis.length > 0 ? `
+        <div class="pt-2 border-t border-slate-100 space-y-1.5">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+            <span class="font-bold text-slate-600">Ink Coverage Breakdown:</span>
+            <span class="text-slate-500 font-medium">
+              ${file.tierCounts.BW ? `${file.tierCounts.BW} B&W` : ''}
+              ${file.tierCounts.LOW ? ` • <span class="text-sky-600 font-semibold">${file.tierCounts.LOW} Light</span>` : ''}
+              ${file.tierCounts.MED ? ` • <span class="text-brand-600 font-semibold">${file.tierCounts.MED} Med</span>` : ''}
+              ${file.tierCounts.HIGH ? ` • <span class="text-indigo-600 font-semibold">${file.tierCounts.HIGH} Heavy</span>` : ''}
+            </span>
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            ${file.pageAnalysis.slice(0, 12).map(p => {
+              const badgeStyle = p.tier === 'BW'
+                ? 'bg-slate-100 text-slate-700'
+                : p.tier === 'LOW'
+                  ? 'bg-sky-50 text-sky-700 border border-sky-200'
+                  : p.tier === 'MED'
+                    ? 'bg-blue-50 text-brand-700 border border-blue-200'
+                    : 'bg-indigo-50 text-indigo-700 border border-indigo-200';
+              const pRate = getTierRate(p.tier) * (file.paperSize === 'A3' ? 2 : 1);
+              return `<span class="px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold ${badgeStyle}" title="Page ${p.page}: ${p.colorPct}% color ink">P${p.page}: ${p.tier === 'BW' ? 'B&W' : `${p.colorPct}%`} (RM${pRate.toFixed(2)})</span>`;
+            }).join('')}
+            ${file.pageAnalysis.length > 12 ? `<span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-slate-100 text-slate-500">+${file.pageAnalysis.length - 12} more</span>` : ''}
+          </div>
+        </div>
+      ` : ''}
     </div>
   `).join('');
 
@@ -539,7 +721,7 @@ function renderUploadedFiles() {
 
   document.getElementById('calc-itemized-list').innerHTML = totals.itemized.map(item => `
     <div class="flex items-center justify-between text-slate-600">
-      <span class="truncate max-w-[65%]">${item.name} (${item.docTotalPages}p × RM${item.effectiveRate.toFixed(2)})</span>
+      <span class="truncate max-w-[65%]">${item.name} (${item.docTotalPages}p • avg RM${item.effectiveRate.toFixed(2)}/p)</span>
       <span class="font-mono font-semibold text-slate-800">RM ${item.subtotal.toFixed(2)}</span>
     </div>
   `).join('');
@@ -571,7 +753,7 @@ function proceedToPayment() {
   const duitnowContainer = document.getElementById('duitnow-real-qrcode');
   if (duitnowContainer && window.QRCode) {
     duitnowContainer.innerHTML = '';
-    const qrPayload = `DUITNOW|MERCHANT:PRINTHUB_MY|REF:PRT-${refNum}|AMOUNT:MYR_${totals.grandTotal.toFixed(2)}`;
+    const qrPayload = `DUITNOW|MERCHANT:COPY_CHILL_SOC|REF:PRT-${refNum}|AMOUNT:MYR_${totals.grandTotal.toFixed(2)}`;
     new QRCode(duitnowContainer, {
       text: qrPayload,
       width: 180,
@@ -962,7 +1144,9 @@ function advanceOrderStatus(orderId, nextStatus) {
 // =========================================================================
 function openPricingModal() {
   document.getElementById('setting-bw-rate').value = rates.bw.toFixed(2);
-  document.getElementById('setting-color-rate').value = rates.color.toFixed(2);
+  document.getElementById('setting-color-low-rate').value = rates.colorLow.toFixed(2);
+  document.getElementById('setting-color-med-rate').value = rates.colorMed.toFixed(2);
+  document.getElementById('setting-color-high-rate').value = rates.colorHigh.toFixed(2);
   const modal = document.getElementById('pricing-modal');
   modal.classList.remove('hidden');
   modal.classList.add('flex');
@@ -976,17 +1160,21 @@ function closePricingModal() {
 
 function savePricingRates() {
   const newBw = parseFloat(document.getElementById('setting-bw-rate').value);
-  const newColor = parseFloat(document.getElementById('setting-color-rate').value);
-  if (isNaN(newBw) || newBw <= 0 || isNaN(newColor) || newColor <= 0) {
+  const newLow = parseFloat(document.getElementById('setting-color-low-rate').value);
+  const newMed = parseFloat(document.getElementById('setting-color-med-rate').value);
+  const newHigh = parseFloat(document.getElementById('setting-color-high-rate').value);
+  if ([newBw, newLow, newMed, newHigh].some(v => isNaN(v) || v <= 0)) {
     showToast('Please enter valid positive rates in RM.', 'error');
     return;
   }
   rates.bw = newBw;
-  rates.color = newColor;
+  rates.colorLow = newLow;
+  rates.colorMed = newMed;
+  rates.colorHigh = newHigh;
   saveState();
   renderUploadedFiles();
   closePricingModal();
-  showToast(`Rates updated: B&W RM ${rates.bw.toFixed(2)} | Color RM ${rates.color.toFixed(2)}`, 'success');
+  showToast(`Rates updated: B&W RM ${rates.bw.toFixed(2)} | Color RM ${rates.colorLow.toFixed(2)} / ${rates.colorMed.toFixed(2)} / ${rates.colorHigh.toFixed(2)}`, 'success');
 }
 
 function resetDemoData() {

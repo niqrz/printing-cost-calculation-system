@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PrintHub MY — Smart Student Printing & Staff Monitoring System</title>
+  <title>Copy & Chill @ SOC — Print Cost and Calculation System</title>
   
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -65,12 +65,12 @@
         </div>
         <div>
           <div class="flex items-center gap-2">
-            <span class="font-bold text-slate-900 text-lg tracking-tight">PrintHub<span class="text-brand-600">MY</span></span>
+            <span class="font-bold text-slate-900 text-lg tracking-tight">Copy & Chill <span class="text-brand-600">@ SOC</span></span>
             <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
               <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 mr-1.5 animate-pulse"></span> Kiosk #01 Online
             </span>
           </div>
-          <p class="text-xs text-slate-500 hidden sm:block">Campus Self-Service & Staff Monitoring System</p>
+          <p class="text-xs text-slate-500 hidden sm:block">Print Cost and Calculation System</p>
         </div>
       </div>
 
@@ -185,11 +185,17 @@
           <div class="p-6 sm:p-8 space-y-5">
             <!-- Current Rates Preview Pill -->
             <div class="flex flex-wrap items-center justify-center gap-2 text-xs">
-              <span class="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-700 font-medium">
-                B&W A4: <strong id="rate-preview-bw" class="text-slate-900">RM 0.20</strong>/pg
+              <span class="px-2.5 py-1.5 rounded-xl bg-slate-100 text-slate-700 font-medium">
+                B&W: <strong id="rate-preview-bw" class="text-slate-900">RM 0.20</strong>/pg
               </span>
-              <span class="px-3 py-1.5 rounded-xl bg-blue-50 text-brand-700 font-medium">
-                Color A4: <strong id="rate-preview-color" class="text-brand-900">RM 1.00</strong>/pg
+              <span class="px-2.5 py-1.5 rounded-xl bg-sky-50 text-sky-700 font-medium">
+                Light Color: <strong id="rate-preview-color-low" class="text-sky-900">RM 0.50</strong>
+              </span>
+              <span class="px-2.5 py-1.5 rounded-xl bg-blue-50 text-brand-700 font-medium">
+                Med Color: <strong id="rate-preview-color-med" class="text-brand-900">RM 0.80</strong>
+              </span>
+              <span class="px-2.5 py-1.5 rounded-xl bg-indigo-50 text-indigo-700 font-medium">
+                Heavy Color: <strong id="rate-preview-color-high" class="text-indigo-900">RM 1.20</strong>
               </span>
             </div>
 
@@ -412,7 +418,7 @@
               </div>
 
               <div>
-                <p class="text-xs text-slate-500">Merchant: <strong class="text-slate-800">PRINTHUB CAMPUS ENTERPRISE</strong></p>
+                <p class="text-xs text-slate-500">Merchant: <strong class="text-slate-800">COPY & CHILL @ SOC</strong></p>
                 <p class="text-lg font-extrabold font-mono text-duitnow-pink mt-0.5" id="qr-exact-amount">RM 0.00</p>
               </div>
             </div>
@@ -440,7 +446,7 @@
               <div class="grid grid-cols-2 gap-3 text-xs">
                 <div>
                   <p class="text-slate-500">Account Holder</p>
-                  <p class="font-bold text-slate-800 mt-0.5">PrintHub Campus Ent.</p>
+                  <p class="font-bold text-slate-800 mt-0.5">Copy & Chill @ SOC</p>
                 </div>
                 <div>
                   <p class="text-slate-500">Payment Reference</p>
@@ -706,25 +712,41 @@
 
       <p class="text-xs text-slate-500">Adjust per-page pricing in Malaysian Ringgit (RM). Changes apply immediately to the Student Kiosk.</p>
 
-      <div class="space-y-4">
+      <div class="space-y-3.5">
         <div>
-          <label class="block text-xs font-bold text-slate-700 mb-1">Black & White Rate (A4 / page)</label>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Black & White Rate (Every B&W page)</label>
           <div class="relative">
             <span class="absolute left-3.5 top-2.5 text-sm font-bold text-slate-400">RM</span>
-            <input id="setting-bw-rate" type="number" step="0.05" min="0.05" class="w-full pl-11 pr-4 py-2.5 rounded-xl border border-slate-300 font-mono text-sm font-bold focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            <input id="setting-bw-rate" type="number" step="0.05" min="0.05" class="w-full pl-11 pr-4 py-2 rounded-xl border border-slate-300 font-mono text-sm font-bold focus:outline-none focus:ring-2 focus:ring-brand-500" />
           </div>
         </div>
 
-        <div>
-          <label class="block text-xs font-bold text-slate-700 mb-1">Full Color Rate (A4 / page)</label>
-          <div class="relative">
-            <span class="absolute left-3.5 top-2.5 text-sm font-bold text-slate-400">RM</span>
-            <input id="setting-color-rate" type="number" step="0.10" min="0.10" class="w-full pl-11 pr-4 py-2.5 rounded-xl border border-slate-300 font-mono text-sm font-bold focus:outline-none focus:ring-2 focus:ring-brand-500" />
+        <div class="grid grid-cols-3 gap-2.5">
+          <div>
+            <label class="block text-[11px] font-bold text-sky-700 mb-1">Light (&lt;15%)</label>
+            <div class="relative">
+              <span class="absolute left-2.5 top-2 text-xs font-bold text-slate-400">RM</span>
+              <input id="setting-color-low-rate" type="number" step="0.05" min="0.20" class="w-full pl-8 pr-2 py-2 rounded-xl border border-slate-300 font-mono text-xs font-bold focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-brand-700 mb-1">Med (15-40%)</label>
+            <div class="relative">
+              <span class="absolute left-2.5 top-2 text-xs font-bold text-slate-400">RM</span>
+              <input id="setting-color-med-rate" type="number" step="0.05" min="0.20" class="w-full pl-8 pr-2 py-2 rounded-xl border border-slate-300 font-mono text-xs font-bold focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-indigo-700 mb-1">Heavy (&gt;40%)</label>
+            <div class="relative">
+              <span class="absolute left-2.5 top-2 text-xs font-bold text-slate-400">RM</span>
+              <input id="setting-color-high-rate" type="number" step="0.05" min="0.20" class="w-full pl-8 pr-2 py-2 rounded-xl border border-slate-300 font-mono text-xs font-bold focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            </div>
           </div>
         </div>
 
         <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600">
-          <strong>Note:</strong> A3 paper size automatically multiplies the base page rate by <strong>2.0x</strong>.
+          <strong>Smart Ink Detection:</strong> Color pages are priced individually based on the actual color ink coverage on each page. Black & White stays fixed at the B&W rate for every page. A3 size multiplies the page rate by <strong>2.0x</strong>.
         </div>
       </div>
 
